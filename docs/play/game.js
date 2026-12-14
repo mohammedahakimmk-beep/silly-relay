@@ -137,7 +137,8 @@ function showLobby(focusTitle = true, focusInput = -1) {
   const panelHeading = make("div", "panel-heading");
   const panelCopy = make("div", "");
   panelCopy.append(make("h2", "", "Who’s playing?"), make("p", "support", "3–12 players on this device"));
-  const count = make("span", "setup-count", `${playerRows.length} slots`);
+  const namedCount = playerRows.filter((name) => clean(name)).length;
+  const count = make("span", "setup-count", namedCount ? `${namedCount} named` : `${playerRows.length} slots`);
   panelHeading.append(panelCopy, count);
   const form = make("form", "setup-form");
   form.autocomplete = "off";
