@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f8f4e8">
   <meta name="description" content="Silly Relay is a free party game for 3–12 players. Pass one phone, write three secret answers, and reveal the ridiculous sentence you made together.">
   <title>Silly Relay | The pass-the-phone party game</title>
-  <link rel="stylesheet" href="./landing.css">
+  <link rel="stylesheet" href="./landing.css?v=1.1.0">
   <link rel="icon" href="./favicon.png" type="image/png">
-  <script src="./landing.js" defer></script>
+  <script src="./landing.js?v=1.1.0" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -25,7 +25,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span aria-hidden="true"></span> A pass-the-phone party game</p>
         <h1 id="landing-heading">Pass the phone.<br><em>Plot the chaos.</em></h1>
-        <p class="hero-description">Three secret answers. One ridiculous sentence. Take turns writing who did what and where, then reveal what your group made.</p>
+        <p class="hero-description">Three secret answers. One ridiculous sentence. Write a one-word name, an action or sentence, and a one-word place.</p>
         <div class="actions">
           <a class="button button-primary" href="./play/">Play in browser <span aria-hidden="true">↗</span></a>
           <a class="button button-secondary" href="https://github.com/mohammedahakimmk-beep/silly-relay/releases/latest/download/Silly-Relay.apk">Download Android APK <span aria-hidden="true">↓</span></a>
@@ -45,23 +45,23 @@
           </div>
           <div class="stage" aria-hidden="true">
             <div class="party-card card-who">
-              <span class="card-label">Who</span>
+              <span class="card-label">Name</span>
               <span class="card-art who-art"><i></i><i></i><i></i></span>
-              <span class="card-answer" data-card="0">A dramatic pigeon</span>
+              <span class="card-answer" data-card="0">Timmy</span>
             </div>
             <div class="party-card card-doing">
               <span class="card-label">Doing</span>
               <span class="card-art doing-art">✷</span>
-              <span class="card-answer" data-card="1">is hosting a talent show</span>
+              <span class="card-answer" data-card="1">pooped</span>
             </div>
             <div class="party-card card-where">
               <span class="card-label">Where</span>
               <span class="card-art where-art"><i></i></span>
-              <span class="card-answer" data-card="2">at the dentist</span>
+              <span class="card-answer" data-card="2">school</span>
             </div>
           </div>
           <div class="demo-bottom">
-            <p class="sample-sentence" id="sample-sentence" role="status" aria-atomic="true">“A dramatic pigeon is hosting a talent show at the dentist.”</p>
+            <p class="sample-sentence" id="sample-sentence" role="status" aria-atomic="true">“Timmy pooped at school.”</p>
             <button type="button" class="shuffle-button" aria-controls="sample-sentence" id="shuffle-example" aria-label="Shuffle the example sentence" title="Shuffle the example sentence"><span aria-hidden="true">↻</span></button>
           </div>
         </div>

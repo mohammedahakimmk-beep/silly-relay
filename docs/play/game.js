@@ -12,12 +12,17 @@ const MAX_PLAYERS = 12;
 const MAX_NAME = 24;
 const MAX_ENTRY = 80;
 const FAVORITES_KEY = "silly-relay.favorites.v1";
+const SENTENCE_FORMAT = "name-doing-at-where";
+const ONE_WORD = /^(?:[\p{L}\p{N}]\p{M}*)+(?:['’\u2010\u2011-](?:[\p{L}\p{N}]\p{M}*)+)*$/u;
+const HAS_LETTER = /\p{L}/u;
+const SENTENCE_END = /[.!?…\u061f\u0964\u0965\u3002\uff01\uff0e\uff1f]/u;
+const TRAILING_END = /[.!?…\u061f\u0964\u0965\u3002\uff01\uff0e\uff1f]+$/u;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const prompts = [
-  { name: "NAME", color: "lime", title: "Who is it?", example: "A penguin in sunglasses", hint: "A real name, a character, or anything that could cause trouble.", symbol: "✦" },
-  { name: "DOING", color: "peach", title: "What are they doing?", example: "is teaching pigeons to dance", hint: "Try starting with “is” so the sentence flows.", symbol: "✺" },
-  { name: "WHERE", color: "lavender", title: "Where are they?", example: "at a very serious wedding", hint: "Start with “at,” “in,” or “under.” The stranger the place, the better.", symbol: "✷" },
+  { name: "NAME", color: "lime", title: "Who is it?", example: "Timmy", hint: "One word for the name.", symbol: "✦", wordOnly: true },
+  { name: "DOING", color: "peach", title: "What are they doing?", example: "pooped during a cartwheel", hint: "One action or sentence. The game adds the place after it.", symbol: "✺" },
+  { name: "WHERE", color: "lavender", title: "Where are they?", example: "school", hint: "One word for the place. Leave out “at.”", symbol: "✷", wordOnly: true },
 ];
 
 function make(tag, className, text) {
@@ -36,6 +41,28 @@ function button(text, className, onClick) {
 
 function clean(value) {
   return value.trim().replace(/\s+/g, " ");
+}
+
+function validateEntry(raw, wordOnly) {
+  const text = raw.trim();
+  if (!text) return { value: "", error: "" };
+  if (text.length > MAX_ENTRY) return { value: "", error: `Enter up to ${MAX_ENTRY} characters.` };
+  if (wordOnly) {
+    const valid = ONE_WORD.test(text) && HAS_LETTER.test(text);
+    return valid ? { value: text, error: "" } : { value: "", error: "Enter one word with no spaces." };
+  }
+
+  const action = text.replace(TRAILING_END, "").trimEnd();
+  // Decimal points and common abbreviations do not start a second sentence.
+  const sentenceCheck = action
+    .replace(/(\p{N})\.(?=\p{N})/gu, "$1")
+    .replace(/\b(?:mr|mrs|ms|mx|dr|prof|jr|sr|st|e\.g|i\.e)\.(?=\s+\S)/giu, "");
+  const unquoted = sentenceCheck.replace(/[.!?…]+(?=["”’]+$)/u, "");
+  if (!HAS_LETTER.test(action)) return { value: "", error: "Enter an action using words." };
+  if (/[\r\n\u2028\u2029]/u.test(action) || SENTENCE_END.test(unquoted)) {
+    return { value: "", error: "Enter one action or sentence on one line." };
+  }
+  return { value: clean(action), error: "" };
 }
 
 function readFavorites() {
@@ -69,10 +96,12 @@ let libraryFrom = "lobby";
 let playerRows = Array(MIN_PLAYERS).fill("");
 let round = null;
 let drawTimer;
+let nativeUpdateVersion = "";
 
 function show(kind, content, focusTitle = true) {
   window.clearTimeout(drawTimer);
   screen = kind;
+  game.dataset.screen = kind;
   game.textContent = "";
   game.append(content);
   libraryButton.hidden = !["lobby", "reveal"].includes(screen);
@@ -121,6 +150,11 @@ function illustration() {
   }
   art.append(make("span", "art-spark", "✦"), make("span", "art-dot"));
   return art;
+}
+
+function updateNativeLink() {
+  const link = game.querySelector("#native-update-link");
+  if (link) link.textContent = nativeUpdateVersion ? `Update available · ${nativeUpdateVersion}` : "Check for updates";
 }
 
 function showLobby(focusTitle = true, focusInput = -1) {
@@ -220,8 +254,15 @@ function showLobby(focusTitle = true, focusInput = -1) {
   });
 
   panel.append(panelHeading, form);
+  if (native) {
+    const updates = make("a", "native-update-link", "Check for updates");
+    updates.id = "native-update-link";
+    updates.href = "./check-updates";
+    panel.append(updates);
+  }
   lobby.append(panel);
   show("lobby", lobby, focusTitle);
+  if (native) updateNativeLink();
   if (focusInput >= 0 && inputs[focusInput]) inputs[focusInput].focus();
 }
 
@@ -306,7 +347,7 @@ function showWrite() {
   const heading = make("h1", "", prompt.title);
   const form = make("form", "entry-form");
   form.autocomplete = "off";
-  const field = make("textarea", "secret-entry");
+  const field = make("textarea", prompt.wordOnly ? "secret-entry word-only" : "secret-entry");
   field.id = "word-entry";
   field.name = `silly-secret-${round.turn}`;
   field.placeholder = `Try: ${prompt.example}`;
@@ -315,9 +356,10 @@ function showWrite() {
   field.autocapitalize = "none";
   field.spellcheck = false;
   field.setAttribute("autocorrect", "off");
+  field.setAttribute("enterkeyhint", "done");
   field.setAttribute("aria-label", `Your secret ${prompt.name.toLowerCase()} entry`);
-  field.setAttribute("aria-describedby", "entry-hint");
-  field.rows = 3;
+  field.setAttribute("aria-describedby", "entry-hint entry-error");
+  field.rows = prompt.wordOnly ? 1 : 2;
   const limit = make("span", "entry-count", `0 / ${MAX_ENTRY}`);
   const controls = make("div", "entry-actions");
   const lock = make("button", "button primary", round.turn === prompts.length - 1 ? "Lock in & reveal" : "Lock in & pass");
@@ -326,14 +368,23 @@ function showWrite() {
   controls.append(limit, lock);
   const hint = make("p", "support entry-hint", prompt.hint);
   hint.id = "entry-hint";
-  form.append(field, hint, controls);
-  field.addEventListener("input", () => {
-    lock.disabled = !clean(field.value);
+  const issue = make("p", "entry-error");
+  issue.id = "entry-error";
+  issue.setAttribute("aria-live", "polite");
+  form.append(field, hint, issue, controls);
+
+  function refreshEntry() {
+    const entry = validateEntry(field.value, prompt.wordOnly);
+    lock.disabled = !entry.value;
     limit.textContent = `${field.value.length} / ${MAX_ENTRY}`;
-  });
-  form.addEventListener("submit", (event) => {
+    issue.textContent = entry.error;
+    field.setAttribute("aria-invalid", entry.error ? "true" : "false");
+    return entry.value;
+  }
+
+  function submitEntry(event) {
     event.preventDefault();
-    const entry = clean(field.value);
+    const entry = refreshEntry();
     if (!entry || screen !== "write") return;
     lock.disabled = true;
     field.value = "";
@@ -342,7 +393,15 @@ function showWrite() {
     round.turn += 1;
     if (round.turn === prompts.length) showReveal();
     else drawWriter();
+  }
+
+  field.addEventListener("input", refreshEntry);
+  field.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+      submitEntry(event);
+    }
   });
+  form.addEventListener("submit", submitEntry);
   const eyebrow = make("div", "entry-header");
   eyebrow.append(promptBadge(prompt), make("span", "private-note", `Private turn for ${round.writer}`));
   panel.append(eyebrow, heading, form);
@@ -351,19 +410,17 @@ function showWrite() {
   field.focus();
 }
 
-function joinSentence(pieces) {
+function joinSentence(pieces, format) {
+  if (format === SENTENCE_FORMAT) return `${pieces[0]} ${pieces[1]} at ${pieces[2]}.`;
   const line = pieces.join(" ");
   return /[.!?…]['"”’)]?$/u.test(line) ? line : `${line}.`;
-}
-
-function sameSentence(left, right) {
-  return left.every((part, index) => part === right[index]);
 }
 
 function showReveal() {
   const scene = make("section", "panel reveal-panel");
   const kicker = make("p", "reveal-kicker", "The big reveal");
-  const heading = make("h1", "sentence", joinSentence(round.pieces));
+  const sentence = joinSentence(round.pieces, SENTENCE_FORMAT);
+  const heading = make("h1", "sentence", sentence);
   const cards = make("ol", "answer-cards");
   prompts.forEach((prompt, index) => {
     const item = make("li", `answer-card ${prompt.color}`);
@@ -372,12 +429,13 @@ function showReveal() {
   });
 
   const actions = make("div", "reveal-actions");
-  const previousSave = favorites.some((item) => sameSentence(item.pieces, round.pieces));
+  const previousSave = favorites.some((item) => joinSentence(item.pieces, item.format) === sentence);
   const save = button(previousSave ? "★  Saved" : "☆  Save favorite", "button secondary save-button", () => {
     if (screen !== "reveal" || save.disabled) return;
     const item = {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
       pieces: [...round.pieces],
+      format: SENTENCE_FORMAT,
     };
     if (rememberFavorites([item, ...favorites])) {
       save.textContent = "★  Saved";
@@ -416,7 +474,8 @@ function showFavorites() {
     const list = make("ol", "favorite-list");
     for (const item of favorites) {
       const row = make("li", "favorite-item");
-      row.append(make("p", "", joinSentence(item.pieces)));
+      const sentence = joinSentence(item.pieces, item.format);
+      row.append(make("p", "", sentence));
       const remove = button("Remove", "text-button remove-favorite", () => {
         if (rememberFavorites(favorites.filter((other) => other.id !== item.id))) {
           showFavorites();
@@ -425,7 +484,7 @@ function showFavorites() {
           say("Unable to update favorites on this device.");
         }
       });
-      remove.setAttribute("aria-label", `Remove “${joinSentence(item.pieces)}”`);
+      remove.setAttribute("aria-label", `Remove “${sentence}”`);
       row.append(remove);
       list.append(row);
     }
@@ -445,6 +504,13 @@ if (native) {
   brandLink.removeAttribute("href");
   brandLink.setAttribute("aria-label", "Silly Relay");
 }
+
+window.sillyRelayCanShowUpdateDialog = () => screen === "lobby";
+window.sillyRelaySetUpdate = (update) => {
+  const version = update && update.available && typeof update.version === "string" ? update.version.trim() : "";
+  nativeUpdateVersion = version.slice(0, 32);
+  if (screen === "lobby") updateNativeLink();
+};
 
 window.sillyRelayBack = () => {
   if (screen === "lobby") return false;

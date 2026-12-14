@@ -1,0 +1,23 @@
+.web-update-notice {
+  align-items: center;
+  background: #2d2352;
+  border: 1px solid #625492;
+  border-radius: 12px;
+  color: #fbf5ff;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: .875rem;
+  gap: .5rem 1rem;
+  justify-content: space-between;
+  margin-block-start: 1rem;
+  padding: .5rem .75rem .5rem 1rem;
+}
+
+.web-update-notice a {
+  align-items: center;
+  color: #dbff79;
+  display: inline-flex;
+  font-weight: 800;
+  min-height: 44px;
+  text-underline-offset: .2em;
+}

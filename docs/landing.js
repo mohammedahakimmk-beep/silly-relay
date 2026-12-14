@@ -5,11 +5,11 @@
   const cards = [...demo.querySelectorAll("[data-card]")];
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const examples = [
-    ["A dramatic pigeon", "is hosting a talent show", "at the dentist"],
-    ["My next-door neighbor", "is teaching salsa", "inside a snow globe"],
-    ["Two raccoons", "are interviewing an octopus", "at a wedding"],
-    ["A tiny dinosaur", "is selling invisible hats", "on a moving staircase"],
-    ["The moon", "is eating a birthday cake", "in an empty car park"],
+    ["Timmy", "pooped", "school"],
+    ["Maya", "taught ducks yoga", "camp"],
+    ["Zara", "played chess with a pigeon", "home"],
+    ["Jules", "got promoted to goblin", "work"],
+    ["Nico", "taught socks to dance", "daycare"],
   ];
 
   let current = 0;
@@ -30,7 +30,8 @@
       current = next;
       const example = examples[current];
       fillCards(example);
-      sample.textContent = `“${example.join(" ")}.”`;
+      const [name, action, place] = example;
+      sample.textContent = `“${name} ${action} at ${place}.”`;
       demo.classList.remove("is-shuffling");
       button.removeAttribute("aria-disabled");
       shuffling = false;
