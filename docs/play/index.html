@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#171335">
+  <meta name="description" content="A pass-and-play party game. Pick a writer, hide their words, and reveal the ridiculous sentence together.">
+  <title>Silly Relay — Play</title>
+  <link rel="stylesheet" href="./game.css">
+  <script src="./game.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="game-header">
+      <a class="brand" id="brand-link" href="../" aria-label="Silly Relay home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Silly<span class="brand-accent">Relay</span></span>
+      </a>
+      <button type="button" class="library-button" id="library-button"><span aria-hidden="true">★</span> Favorites <span class="library-count" id="library-count">0</span></button>
+    </header>
+    <main id="game"></main>
+    <p class="sr-only" id="announcement" role="status" aria-live="polite"></p>
+  </div>
+  <noscript>Silly Relay needs JavaScript enabled to play.</noscript>
+</body>
+</html>
