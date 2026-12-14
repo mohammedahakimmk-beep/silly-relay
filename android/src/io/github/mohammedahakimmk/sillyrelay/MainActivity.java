@@ -1,6 +1,10 @@
 package io.github.mohammedahakimmk.sillyrelay;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -14,7 +18,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
+
+import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -26,15 +33,20 @@ import java.util.regex.Pattern;
 public final class MainActivity extends Activity {
     private static final String LOCAL_HOST = "appassets.androidplatform.net";
     private static final String ENTRY = "https://" + LOCAL_HOST + "/play/index.html?native=1";
+    private static final String UPDATE_LINK = "https://" + LOCAL_HOST + "/play/check-updates";
     private static final int BLUEBERRY = Color.rgb(33, 24, 60);
     private static final Pattern ASSET_PATH = Pattern.compile("/play/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+");
 
     private WebView game;
+    private UpdateChecks updates;
+    private boolean foreground;
+    private boolean manualCheckPending;
     private boolean handlingBack;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        updates = new UpdateChecks(getApplicationContext(), installedVersion());
 
         FrameLayout surface = new FrameLayout(this);
         surface.setBackgroundColor(BLUEBERRY);
@@ -61,11 +73,25 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setGeolocationEnabled(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setBlockNetworkLoads(true);
 
         game.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (UPDATE_LINK.equals(request.getUrl().toString())) {
+                    if (request.isForMainFrame()) {
+                        requestManualCheck();
+                    }
+                    return true;
+                }
                 return !isBundledAsset(request.getUrl());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (ENTRY.equals(url)) {
+                    publishUpdateBadge();
+                }
             }
 
             @Override
@@ -95,6 +121,87 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        foreground = true;
+        updates.check(false, ignored -> publishUpdateBadge());
+    }
+
+    @Override
+    protected void onStop() {
+        foreground = false;
+        super.onStop();
+    }
+
+    private String installedVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException missing) {
+            throw new IllegalStateException("Silly Relay's package version is unavailable.", missing);
+        }
+    }
+
+    private void publishUpdateBadge() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        GitHubReleases.Release release = updates.available();
+        String json = release == null ? "null" : "{available:true,version:" + JSONObject.quote(release.version) + "}";
+        game.evaluateJavascript(
+            "typeof window.sillyRelaySetUpdate === 'function' && window.sillyRelaySetUpdate(" + json + ")",
+            null);
+    }
+
+    private void requestManualCheck() {
+        if (!foreground || manualCheckPending) {
+            return;
+        }
+        manualCheckPending = true;
+        game.postDelayed(() -> {
+            if (manualCheckPending && foreground) {
+                Toast.makeText(this, R.string.updates_checking, Toast.LENGTH_SHORT).show();
+            }
+        }, 350);
+        updates.check(true, result -> {
+            manualCheckPending = false;
+            publishUpdateBadge();
+            if (foreground && !isFinishing() && !isDestroyed()) {
+                game.evaluateJavascript(
+                    "typeof window.sillyRelayCanShowUpdateDialog === 'function' "
+                        + "&& window.sillyRelayCanShowUpdateDialog() === true",
+                    isLobby -> {
+                        if ("true".equals(isLobby) && foreground && !isFinishing() && !isDestroyed()) {
+                            showUpdateResult(result);
+                        }
+                    });
+            }
+        });
+    }
+
+    private void showUpdateResult(UpdateChecks.Result result) {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(R.string.updates_title);
+        if (result.release != null) {
+            dialog.setMessage(getString(R.string.updates_available, result.release.version))
+                .setPositiveButton(R.string.updates_download, (ignored, which) -> openDownload(result.release))
+                .setNegativeButton(android.R.string.cancel, null);
+        } else {
+            dialog.setMessage(result.checked ? R.string.updates_current : R.string.updates_unavailable)
+                .setPositiveButton(android.R.string.ok, null);
+        }
+        dialog.show();
+    }
+
+    private void openDownload(GitHubReleases.Release release) {
+        Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(release.downloadUrl));
+        browser.addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            startActivity(browser);
+        } catch (ActivityNotFoundException noBrowser) {
+            Toast.makeText(this, R.string.updates_no_browser, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -153,6 +260,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        updates.close();
         FrameLayout surface = (FrameLayout) game.getParent();
         if (surface != null) {
             surface.removeView(game);

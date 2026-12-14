@@ -45,7 +45,7 @@ mkdir -p "$build_dir/assets/play" "$build_dir/classes" "$build_dir/dex" "$build_
 cp -R "$bundle/." "$build_dir/assets/play/"
 "$tools/aapt2" compile --dir "$android_dir/res" -o "$build_dir/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest "$android_dir/AndroidManifest.xml"     -A "$build_dir/assets" --java "$build_dir/generated" -o "$build_dir/unsigned.apk"     "$build_dir/resources.zip"
-javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$build_dir/classes"     "$android_dir/src/io/github/mohammedahakimmk/sillyrelay/MainActivity.java"     "$build_dir/generated/io/github/mohammedahakimmk/sillyrelay/R.java"
+javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$build_dir/classes"     "$android_dir/src/io/github/mohammedahakimmk/sillyrelay/"*.java     "$build_dir/generated/io/github/mohammedahakimmk/sillyrelay/R.java"
 jar cf "$build_dir/classes.jar" -C "$build_dir/classes" .
 "$tools/d8" --release --lib "$platform" --min-api 26 --output "$build_dir/dex" "$build_dir/classes.jar"
 zip -jq "$build_dir/unsigned.apk" "$build_dir/dex/classes.dex"

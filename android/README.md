@@ -1,6 +1,8 @@
 # Silly Relay for Android
 
-The Android app bundles the same game as the web version and uses the phone’s WebView. It starts directly in the game and requires no network permission. Favorites stay in the app’s local storage.
+The Android app bundles the same game as the web version and starts directly in the game. Play, player names, and favorites stay on the device and work offline.
+
+The app checks the latest public Silly Relay release on GitHub when it opens or returns to the foreground. Checks have a cooldown and never interrupt a game. **Check for updates** in the lobby checks on demand. If a newer release includes the official APK, the app offers a download that opens in the browser. Android handles installation when you open the downloaded APK. The app uses the normal internet permission for update checks. It sends no game entries, player names, or favorites.
 
 Build with JDK 17, the Android SDK Platform 35, Android Build Tools 35.0.0, OpenSSL, and `zip`.
 

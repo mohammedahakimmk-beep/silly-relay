@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Silly Relay</string>
+    <string name="updates_title">Silly Relay updates</string>
+    <string name="updates_checking">Checking GitHub for updates…</string>
+    <string name="updates_current">No update is available.</string>
+    <string name="updates_unavailable">Couldn’t check for updates. Try again when you’re online.</string>
+    <string name="updates_available">Silly Relay %1$s is available. Download the new APK from GitHub and open it to update.</string>
+    <string name="updates_download">Download APK</string>
+    <string name="updates_no_browser">No browser is available to open the download.</string>
 </resources>
